@@ -1,0 +1,1216 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<title>Interactive Electromagnet Builder</title>
+<style>
+  * {
+    box-sizing: border-box;
+    margin: 0;
+    padding: 0;
+    user-select: none;
+    -webkit-user-select: none;
+    -webkit-touch-callout: none;
+  }
+  body {
+    background-color: #05070a;
+    color: #e2e8f0;
+    font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+    overflow: hidden;
+    width: 100vw;
+    height: 100vh;
+    height: 100dvh;
+    display: flex;
+    flex-direction: column;
+    touch-action: none;
+  }
+  #hud {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    padding: 10px 14px;
+    background: rgba(12, 17, 26, 0.94);
+    border-bottom: 1px solid #1e293b;
+    gap: 8px;
+    z-index: 10;
+  }
+  .title-block h1 {
+    font-size: 1.05rem;
+    font-weight: 700;
+    color: #38bdf8;
+    letter-spacing: 0.4px;
+  }
+  .title-block p {
+    font-size: 0.8rem;
+    color: #94a3b8;
+    margin-top: 2px;
+  }
+  .stats {
+    display: flex;
+    gap: 10px;
+    flex-wrap: wrap;
+  }
+  .stat-pill {
+    background: #0f172a;
+    border: 1px solid #334155;
+    border-radius: 8px;
+    padding: 4px 10px;
+    font-size: 0.78rem;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    min-width: 72px;
+  }
+  .stat-pill span.label {
+    color: #64748b;
+    font-size: 0.65rem;
+    text-transform: uppercase;
+    letter-spacing: 0.5px;
+  }
+  .stat-pill span.val {
+    font-weight: 700;
+    color: #f8fafc;
+    font-size: 0.9rem;
+  }
+  .stat-pill.active span.val {
+    color: #facc15;
+  }
+  .controls {
+    display: flex;
+    gap: 6px;
+    flex-wrap: wrap;
+  }
+  button {
+    background: #1e293b;
+    color: #f1f5f9;
+    border: 1px solid #334155;
+    padding: 8px 12px;
+    border-radius: 8px;
+    font-size: 0.82rem;
+    font-weight: 600;
+    cursor: pointer;
+    transition: background 0.15s, border-color 0.15s, transform 0.08s;
+    touch-action: manipulation;
+  }
+  button:hover {
+    background: #334155;
+    border-color: #475569;
+  }
+  button:active {
+    transform: scale(0.96);
+  }
+  button.primary {
+    background: #0284c7;
+    border-color: #0ea5e9;
+    color: #fff;
+  }
+  button.primary:hover {
+    background: #0369a1;
+  }
+  button.danger {
+    background: #7f1d1d;
+    border-color: #991b1b;
+  }
+  button.danger:hover {
+    background: #991b1b;
+  }
+  #canvas-container {
+    position: relative;
+    flex: 1;
+    width: 100%;
+    overflow: hidden;
+  }
+  canvas {
+    display: block;
+    width: 100%;
+    height: 100%;
+    touch-action: none;
+  }
+  #guide-banner {
+    position: absolute;
+    bottom: 14px;
+    left: 50%;
+    transform: translateX(-50%);
+    background: rgba(15, 23, 42, 0.92);
+    border: 1px solid #38bdf8;
+    color: #e0f2fe;
+    padding: 9px 16px;
+    border-radius: 999px;
+    font-size: 0.84rem;
+    font-weight: 500;
+    text-align: center;
+    max-width: 92vw;
+    box-shadow: 0 4px 20px rgba(0, 0, 0, 0.65);
+    pointer-events: none;
+    z-index: 5;
+  }
+  @media (max-width: 640px) {
+    #hud {
+      padding: 8px 10px;
+      gap: 6px;
+    }
+    .title-block h1 {
+      font-size: 0.95rem;
+    }
+    .title-block p {
+      display: none;
+    }
+    .stat-pill {
+      padding: 3px 7px;
+      min-width: 60px;
+    }
+    button {
+      padding: 8px 10px;
+      font-size: 0.78rem;
+    }
+    #guide-banner {
+      font-size: 0.8rem;
+      padding: 8px 14px;
+      bottom: 10px;
+    }
+  }
+</style>
+</head>
+<body>
+
+<div id="hud">
+  <div class="title-block">
+    <h1>Electromagnet Builder</h1>
+    <p>Tap or drag between nodes to wire • Tap or swipe the nail to wrap coils</p>
+  </div>
+  <div class="stats">
+    <div class="stat-pill" id="pill-circuit">
+      <span class="label">Circuit</span>
+      <span class="val" id="val-circuit">OPEN</span>
+    </div>
+    <div class="stat-pill">
+      <span class="label">Coils</span>
+      <span class="val" id="val-coils">0</span>
+    </div>
+    <div class="stat-pill" id="pill-field">
+      <span class="label">Field (B)</span>
+      <span class="val" id="val-field">0 mT</span>
+    </div>
+  </div>
+  <div class="controls">
+    <button id="btn-polarity">Flip +/-</button>
+    <button id="btn-undo">Undo</button>
+    <button id="btn-demo" class="primary">Auto-Build</button>
+    <button id="btn-reset" class="danger">Reset</button>
+  </div>
+</div>
+
+<div id="canvas-container">
+  <canvas id="sim"></canvas>
+  <div id="guide-banner">Tap or drag from a glowing node (+ / -) to connect a wire, or tap the nail to add coils.</div>
+</div>
+
+<script>
+(() => {
+  const canvas = document.getElementById('sim');
+  const ctx = canvas.getContext('2d');
+  const container = document.getElementById('canvas-container');
+
+  const valCircuit = document.getElementById('val-circuit');
+  const valCoils = document.getElementById('val-coils');
+  const valField = document.getElementById('val-field');
+  const pillCircuit = document.getElementById('pill-circuit');
+  const pillField = document.getElementById('pill-field');
+  const guideBanner = document.getElementById('guide-banner');
+
+  let width = 0;
+  let height = 0;
+  let dpr = Math.min(window.devicePixelRatio || 1, 2);
+
+  // Simulation State
+  let polarity = 1; // 1: + on top/left, - on bottom/right; -1: flipped
+  let selectedNodeId = null;
+  let pointerPos = { x: 0, y: 0, active: false, isTouch: false };
+  let dragStartNodeId = null;
+  let snapTargetNodeId = null;
+  let isSwipingCoils = false;
+  let lastCoilSwipeX = null;
+
+  // Connections: array of { from: nodeId, to: nodeId }
+  let wires = [];
+  // Coils: sorted array of normalized positions [0.12 .. 0.88] along the nail
+  let coils = [];
+  let history = [];
+
+  // Particle flow phase
+  let flowPhase = 0;
+  let pulsePhase = 0;
+
+  // Paperclips on bottom right
+  const paperclips = [];
+  function initPaperclips() {
+    paperclips.length = 0;
+    for (let i = 0; i < 6; i++) {
+      paperclips.push({
+        baseRelX: 0.72 + (i % 3) * 0.06,
+        baseRelY: 0.78 + Math.floor(i / 3) * 0.06,
+        x: 0,
+        y: 0,
+        angle: (i * 0.9) - 0.5,
+        attached: false
+      });
+    }
+  }
+  initPaperclips();
+
+  // Layout geometry calculated on resize
+  let layout = {
+    isPortrait: false,
+    nail: { x1: 0, y1: 0, x2: 0, y2: 0, radius: 14 },
+    battery: { cx: 0, cy: 0, w: 0, h: 0 },
+    nodes: []
+  };
+
+  function isMobileViewport() {
+    return width < 700 || ('ontouchstart' in window && width < 950);
+  }
+
+  function resize() {
+    const rect = container.getBoundingClientRect();
+    width = rect.width;
+    height = rect.height;
+    dpr = Math.min(window.devicePixelRatio || 1, 2);
+    canvas.width = width * dpr;
+    canvas.height = height * dpr;
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+
+    layout.isPortrait = height > width * 1.05;
+    const nodeVisualRadius = isMobileViewport() ? 18 : 13;
+
+    if (layout.isPortrait) {
+      // Portrait mobile layout: Nail in upper half, Battery in lower half
+      const nailY = height * 0.30;
+      const marginX = Math.max(48, width * 0.13);
+      layout.nail = {
+        x1: marginX,
+        y1: nailY,
+        x2: width - marginX,
+        y2: nailY,
+        radius: 15
+      };
+
+      const batY = height * 0.65;
+      const batW = Math.min(180, width * 0.48);
+      const batH = 68;
+      layout.battery = {
+        cx: width * 0.5,
+        cy: batY,
+        w: batW,
+        h: batH
+      };
+
+      layout.nodes = [
+        {
+          id: 'nail_left',
+          label: 'NAIL END A',
+          shortLabel: 'A',
+          x: layout.nail.x1,
+          y: layout.nail.y1,
+          r: nodeVisualRadius,
+          type: 'nail'
+        },
+        {
+          id: 'nail_right',
+          label: 'NAIL END B',
+          shortLabel: 'B',
+          x: layout.nail.x2,
+          y: layout.nail.y2,
+          r: nodeVisualRadius,
+          type: 'nail'
+        },
+        {
+          id: 'bat_left',
+          label: polarity === 1 ? 'BATTERY (+)' : 'BATTERY (-)',
+          shortLabel: polarity === 1 ? '+' : '-',
+          x: layout.battery.cx - batW * 0.5 - 22,
+          y: layout.battery.cy,
+          r: nodeVisualRadius,
+          type: 'battery',
+          terminal: polarity === 1 ? '+' : '-'
+        },
+        {
+          id: 'bat_right',
+          label: polarity === 1 ? 'BATTERY (-)' : 'BATTERY (+)',
+          shortLabel: polarity === 1 ? '-' : '+',
+          x: layout.battery.cx + batW * 0.5 + 22,
+          y: layout.battery.cy,
+          r: nodeVisualRadius,
+          type: 'battery',
+          terminal: polarity === 1 ? '-' : '+'
+        }
+      ];
+    } else {
+      // Landscape / Desktop layout: Battery on left, Nail on right
+      const batX = width * 0.20;
+      const batY = height * 0.50;
+      const batW = 74;
+      const batH = Math.min(180, height * 0.42);
+      layout.battery = {
+        cx: batX,
+        cy: batY,
+        w: batW,
+        h: batH
+      };
+
+      const nailX1 = width * 0.42;
+      const nailX2 = width * 0.84;
+      const nailY = height * 0.48;
+      layout.nail = {
+        x1: nailX1,
+        y1: nailY,
+        x2: nailX2,
+        y2: nailY,
+        radius: 16
+      };
+
+      layout.nodes = [
+        {
+          id: 'bat_top',
+          label: polarity === 1 ? 'BATTERY (+)' : 'BATTERY (-)',
+          shortLabel: polarity === 1 ? '+' : '-',
+          x: batX,
+          y: batY - batH * 0.5 - 24,
+          r: nodeVisualRadius,
+          type: 'battery',
+          terminal: polarity === 1 ? '+' : '-'
+        },
+        {
+          id: 'bat_bottom',
+          label: polarity === 1 ? 'BATTERY (-)' : 'BATTERY (+)',
+          shortLabel: polarity === 1 ? '-' : '+',
+          x: batX,
+          y: batY + batH * 0.5 + 24,
+          r: nodeVisualRadius,
+          type: 'battery',
+          terminal: polarity === 1 ? '-' : '+'
+        },
+        {
+          id: 'nail_left',
+          label: 'NAIL END A',
+          shortLabel: 'A',
+          x: nailX1,
+          y: nailY,
+          r: nodeVisualRadius,
+          type: 'nail'
+        },
+        {
+          id: 'nail_right',
+          label: 'NAIL END B',
+          shortLabel: 'B',
+          x: nailX2,
+          y: nailY,
+          r: nodeVisualRadius,
+          type: 'nail'
+        }
+      ];
+    }
+  }
+
+  window.addEventListener('resize', resize);
+  resize();
+
+  function saveHistory() {
+    history.push({
+      wires: wires.map(w => ({ ...w })),
+      coils: [...coils]
+    });
+    if (history.length > 30) history.shift();
+  }
+
+  function getNodeById(id) {
+    return layout.nodes.find(n => n.id === id);
+  }
+
+  function findClosestNode(x, y, maxDist) {
+    let best = null;
+    let bestDist = maxDist;
+    for (const node of layout.nodes) {
+      const d = Math.hypot(x - node.x, y - node.y);
+      if (d <= bestDist) {
+        bestDist = d;
+        best = node;
+      }
+    }
+    return best;
+  }
+
+  function canConnectNodes(idA, idB) {
+    if (!idA || !idB || idA === idB) return false;
+    const nodeA = getNodeById(idA);
+    const nodeB = getNodeById(idB);
+    if (!nodeA || !nodeB) return false;
+    // Must connect one battery node to one nail node
+    if (nodeA.type === nodeB.type) return false;
+    // Check if already connected
+    const exists = wires.some(
+      w => (w.from === idA && w.to === idB) || (w.from === idB && w.to === idA)
+    );
+    if (exists) return false;
+    // Check if either node already has a wire
+    const usedA = wires.some(w => w.from === idA || w.to === idA);
+    const usedB = wires.some(w => w.from === idB || w.to === idB);
+    if (usedA || usedB) return false;
+    return true;
+  }
+
+  function connectNodes(idA, idB) {
+    if (!canConnectNodes(idA, idB)) return false;
+    saveHistory();
+    wires.push({ from: idA, to: idB });
+    triggerHaptic(25);
+    updateUI();
+    return true;
+  }
+
+  function triggerHaptic(ms) {
+    if (navigator.vibrate) {
+      try { navigator.vibrate(ms); } catch (e) {}
+    }
+  }
+
+  function addCoilAt(x, y) {
+    const { x1, y1, x2 } = layout.nail;
+    const nailLen = x2 - x1;
+    // Generous vertical hit zone for fingers on mobile
+    const hitHalfHeight = isMobileViewport() ? 48 : 34;
+    if (Math.abs(y - y1) > hitHalfHeight) return false;
+    if (x < x1 + 22 || x > x2 - 22) return false;
+
+    const t = Math.max(0.10, Math.min(0.90, (x - x1) / nailLen));
+    // Prevent overlapping coils too closely
+    const minSpacing = 0.032;
+    if (coils.some(c => Math.abs(c - t) < minSpacing)) return false;
+
+    saveHistory();
+    coils.push(t);
+    coils.sort((a, b) => a - b);
+    triggerHaptic(15);
+    updateUI();
+    return true;
+  }
+
+  function isCircuitClosed() {
+    return wires.length === 2;
+  }
+
+  function getFieldStrengthMT() {
+    if (!isCircuitClosed() || coils.length === 0) return 0;
+    // 1.5V AA battery + iron core approximation
+    return Math.round(coils.length * 4.2 * 10) / 10;
+  }
+
+  function getPositiveNailNode() {
+    if (!isCircuitClosed()) return null;
+    const posBat = layout.nodes.find(n => n.type === 'battery' && n.terminal === '+');
+    if (!posBat) return null;
+    const wire = wires.find(w => w.from === posBat.id || w.to === posBat.id);
+    if (!wire) return null;
+    const nailId = wire.from === posBat.id ? wire.to : wire.from;
+    return getNodeById(nailId);
+  }
+
+  function updateUI() {
+    const closed = isCircuitClosed();
+    const field = getFieldStrengthMT();
+
+    valCoils.textContent = coils.length;
+    valCircuit.textContent = closed ? 'CLOSED ⚡' : `${wires.length}/2 WIRES`;
+    valField.textContent = `${field} mT`;
+
+    pillCircuit.classList.toggle('active', closed);
+    pillField.classList.toggle('active', closed && coils.length > 0);
+
+    if (selectedNodeId) {
+      const sel = getNodeById(selectedNodeId);
+      const targetType = sel.type === 'battery' ? 'a Nail End node (A or B)' : 'a Battery terminal (+ or -)';
+      guideBanner.textContent = `Selected ${sel.label}: Now tap ${targetType} to complete the wire.`;
+    } else if (wires.length === 0) {
+      guideBanner.textContent = 'Step 1: Tap or drag from a Battery node (+ / -) to a Nail End node.';
+    } else if (wires.length === 1) {
+      guideBanner.textContent = 'Step 2: Connect the remaining Battery terminal to the open Nail End.';
+    } else if (coils.length === 0) {
+      guideBanner.textContent = 'Circuit Closed! Now tap or swipe across the iron nail to wrap copper coils.';
+    } else if (coils.length < 5) {
+      guideBanner.textContent = `Electromagnet Active (${field} mT)! Wrap more coils to boost magnetic pull.`;
+    } else {
+      guideBanner.textContent = `Strong Magnetic Field (${field} mT)! Try Flip +/- to reverse North & South poles.`;
+    }
+  }
+
+  // Pointer Event Handling (Unified Mouse + Touch)
+  function getCanvasCoords(e) {
+    const rect = canvas.getBoundingClientRect();
+    return {
+      x: e.clientX - rect.left,
+      y: e.clientY - rect.top
+    };
+  }
+
+  canvas.addEventListener('pointerdown', (e) => {
+    e.preventDefault();
+    const pt = getCanvasCoords(e);
+    const isTouch = e.pointerType === 'touch';
+    const hitRadius = isTouch ? 44 : 26;
+
+    pointerPos = { x: pt.x, y: pt.y, active: true, isTouch };
+
+    const hitNode = findClosestNode(pt.x, pt.y, hitRadius);
+    if (hitNode) {
+      // If another compatible node was already tapped, connect immediately
+      if (selectedNodeId && selectedNodeId !== hitNode.id) {
+        if (connectNodes(selectedNodeId, hitNode.id)) {
+          selectedNodeId = null;
+          dragStartNodeId = null;
+          snapTargetNodeId = null;
+          return;
+        }
+      }
+      // Otherwise start dragging or toggle selection
+      dragStartNodeId = hitNode.id;
+      selectedNodeId = hitNode.id;
+      snapTargetNodeId = null;
+      triggerHaptic(12);
+      updateUI();
+      return;
+    }
+
+    // Check if tapping on the nail to add a coil
+    if (addCoilAt(pt.x, pt.y)) {
+      selectedNodeId = null;
+      isSwipingCoils = true;
+      lastCoilSwipeX = pt.x;
+      updateUI();
+      return;
+    }
+
+    // Tapped empty space: clear active node selection
+    if (selectedNodeId) {
+      selectedNodeId = null;
+      updateUI();
+    }
+  });
+
+  canvas.addEventListener('pointermove', (e) => {
+    const pt = getCanvasCoords(e);
+    const isTouch = e.pointerType === 'touch';
+    pointerPos.x = pt.x;
+    pointerPos.y = pt.y;
+    pointerPos.active = true;
+    pointerPos.isTouch = isTouch;
+
+    // Magnetic snap detection while dragging a wire
+    const activeSourceId = dragStartNodeId || selectedNodeId;
+    if (activeSourceId) {
+      const snapRadius = isTouch ? 52 : 32;
+      const candidate = findClosestNode(pt.x, pt.y, snapRadius);
+      if (candidate && canConnectNodes(activeSourceId, candidate.id)) {
+        snapTargetNodeId = candidate.id;
+      } else {
+        snapTargetNodeId = null;
+      }
+    }
+
+    // Allow swiping finger across nail to wrap multiple coils smoothly
+    if (isSwipingCoils && lastCoilSwipeX !== null) {
+      if (Math.abs(pt.x - lastCoilSwipeX) > 14) {
+        if (addCoilAt(pt.x, pt.y)) {
+          lastCoilSwipeX = pt.x;
+        }
+      }
+    }
+  });
+
+  function handlePointerEnd(e) {
+    const pt = getCanvasCoords(e);
+    const isTouch = e.pointerType === 'touch';
+
+    if (dragStartNodeId) {
+      const dropRadius = isTouch ? 52 : 32;
+      const targetNode = snapTargetNodeId
+        ? getNodeById(snapTargetNodeId)
+        : findClosestNode(pt.x, pt.y, dropRadius);
+
+      if (targetNode && targetNode.id !== dragStartNodeId) {
+        if (connectNodes(dragStartNodeId, targetNode.id)) {
+          selectedNodeId = null;
+        }
+      }
+      // Note: If released on the SAME node (a quick tap), selectedNodeId stays active
+      // so the user can simply tap the second node next (Tap-to-Tap mode)!
+    }
+
+    dragStartNodeId = null;
+    snapTargetNodeId = null;
+    isSwipingCoils = false;
+    lastCoilSwipeX = null;
+    if (isTouch) {
+      pointerPos.active = false;
+    }
+    updateUI();
+  }
+
+  canvas.addEventListener('pointerup', handlePointerEnd);
+  canvas.addEventListener('pointercancel', handlePointerEnd);
+
+  // Controls
+  document.getElementById('btn-polarity').addEventListener('click', () => {
+    polarity *= -1;
+    resize();
+    updateUI();
+  });
+
+  document.getElementById('btn-undo').addEventListener('click', () => {
+    if (selectedNodeId) {
+      selectedNodeId = null;
+      updateUI();
+      return;
+    }
+    if (history.length > 0) {
+      const prev = history.pop();
+      wires = prev.wires;
+      coils = prev.coils;
+      updateUI();
+    }
+  });
+
+  document.getElementById('btn-reset').addEventListener('click', () => {
+    saveHistory();
+    wires = [];
+    coils = [];
+    selectedNodeId = null;
+    dragStartNodeId = null;
+    snapTargetNodeId = null;
+    updateUI();
+  });
+
+  document.getElementById('btn-demo').addEventListener('click', () => {
+    saveHistory();
+    selectedNodeId = null;
+    wires = [];
+    coils = [];
+    if (layout.isPortrait) {
+      wires.push({ from: 'bat_left', to: 'nail_left' });
+      wires.push({ from: 'bat_right', to: 'nail_right' });
+    } else {
+      wires.push({ from: 'bat_top', to: 'nail_left' });
+      wires.push({ from: 'bat_bottom', to: 'nail_right' });
+    }
+    for (let i = 0; i < 12; i++) {
+      coils.push(0.16 + (i / 11) * 0.68);
+    }
+    updateUI();
+  });
+
+  // Drawing Functions
+  function drawGrid() {
+    ctx.strokeStyle = 'rgba(30, 41, 59, 0.35)';
+    ctx.lineWidth = 1;
+    const step = 36;
+    ctx.beginPath();
+    for (let x = 0; x < width; x += step) {
+      ctx.moveTo(x, 0);
+      ctx.lineTo(x, height);
+    }
+    for (let y = 0; y < height; y += step) {
+      ctx.moveTo(0, y);
+      ctx.lineTo(width, y);
+    }
+    ctx.stroke();
+  }
+
+  function drawMagneticField() {
+    const field = getFieldStrengthMT();
+    if (field <= 0) return;
+
+    const { x1, y1, x2 } = layout.nail;
+    const cx = (x1 + x2) * 0.5;
+    const cy = y1;
+    const halfSpan = (x2 - x1) * 0.52;
+
+    const posNail = getPositiveNailNode();
+    // Conventional current right-hand rule: if left end is +, current wraps over front downwards -> North on right
+    const northOnRight = posNail && posNail.id === 'nail_left';
+
+    const numLoops = Math.min(6, Math.max(2, Math.floor(coils.length / 2) + 1));
+    const intensity = Math.min(1, field / 50);
+
+    ctx.save();
+    for (let i = 1; i <= numLoops; i++) {
+      const rx = halfSpan + i * 24;
+      const ry = 28 + i * 26;
+      const alpha = (0.16 + intensity * 0.25) * (1 - (i - 1) / (numLoops + 1));
+
+      ctx.strokeStyle = `rgba(56, 189, 248, ${alpha.toFixed(3)})`;
+      ctx.lineWidth = 1.6;
+      ctx.setLineDash([8, 8]);
+      ctx.lineDashOffset = (northOnRight ? -1 : 1) * flowPhase * 1.4;
+
+      ctx.beginPath();
+      ctx.ellipse(cx, cy, rx, ry, 0, 0, Math.PI * 2);
+      ctx.stroke();
+    }
+    ctx.restore();
+
+    // Draw N and S pole badges
+    const leftPole = northOnRight ? 'S' : 'N';
+    const rightPole = northOnRight ? 'N' : 'S';
+
+    drawPoleBadge(x1 - 36, y1 - 34, leftPole);
+    drawPoleBadge(x2 + 36, y1 - 34, rightPole);
+  }
+
+  function drawPoleBadge(x, y, pole) {
+    const isNorth = pole === 'N';
+    ctx.save();
+    ctx.fillStyle = isNorth ? 'rgba(239, 68, 68, 0.22)' : 'rgba(59, 130, 246, 0.22)';
+    ctx.strokeStyle = isNorth ? '#ef4444' : '#3b82f6';
+    ctx.lineWidth = 1.5;
+    ctx.beginPath();
+    ctx.arc(x, y, 15, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.stroke();
+
+    ctx.fillStyle = isNorth ? '#fca5a5' : '#93c5fd';
+    ctx.font = 'bold 13px system-ui, sans-serif';
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.fillText(pole, x, y + 0.5);
+    ctx.restore();
+  }
+
+  function drawNail() {
+    const { x1, y1, x2, radius } = layout.nail;
+    const len = x2 - x1;
+
+    ctx.save();
+    // Subtle coil drop-zone highlight when circuit is ready or user is building
+    ctx.strokeStyle = 'rgba(148, 163, 184, 0.14)';
+    ctx.lineWidth = radius * 2 + 22;
+    ctx.lineCap = 'round';
+    ctx.beginPath();
+    ctx.moveTo(x1 + 24, y1);
+    ctx.lineTo(x2 - 24, y1);
+    ctx.stroke();
+
+    // Nail body gradient
+    const grad = ctx.createLinearGradient(0, y1 - radius, 0, y1 + radius);
+    grad.addColorStop(0, '#475569');
+    grad.addColorStop(0.35, '#cbd5e1');
+    grad.addColorStop(0.7, '#64748b');
+    grad.addColorStop(1, '#1e293b');
+
+    // Nail shaft
+    ctx.fillStyle = grad;
+    ctx.beginPath();
+    ctx.roundRect(x1 + 10, y1 - radius * 0.72, len - 32, radius * 1.44, 4);
+    ctx.fill();
+
+    // Nail flat head (left)
+    ctx.fillStyle = '#94a3b8';
+    ctx.beginPath();
+    ctx.roundRect(x1, y1 - radius * 1.35, 14, radius * 2.7, 4);
+    ctx.fill();
+
+    // Nail pointed tip (right)
+    ctx.fillStyle = grad;
+    ctx.beginPath();
+    ctx.moveTo(x2 - 22, y1 - radius * 0.72);
+    ctx.lineTo(x2 + 4, y1);
+    ctx.lineTo(x2 - 22, y1 + radius * 0.72);
+    ctx.closePath();
+    ctx.fill();
+
+    // Label
+    ctx.fillStyle = '#94a3b8';
+    ctx.font = '600 11px system-ui, sans-serif';
+    ctx.textAlign = 'center';
+    ctx.fillText('IRON CORE NAIL (TAP OR SWIPE TO WRAP COILS)', (x1 + x2) * 0.5, y1 + radius + 26);
+    ctx.restore();
+  }
+
+  function drawCoils() {
+    const { x1, y1, x2, radius } = layout.nail;
+    const len = x2 - x1;
+    const closed = isCircuitClosed();
+
+    // Draw back half of coils first
+    for (const t of coils) {
+      const cx = x1 + t * len;
+      ctx.strokeStyle = '#9a3412';
+      ctx.lineWidth = 5;
+      ctx.beginPath();
+      ctx.ellipse(cx, y1, 5, radius + 7, 0, Math.PI * 0.5, Math.PI * 1.5);
+      ctx.stroke();
+    }
+
+    // Draw front half of coils
+    for (let i = 0; i < coils.length; i++) {
+      const cx = x1 + coils[i] * len;
+      ctx.strokeStyle = closed ? '#fb923c' : '#d97706';
+      ctx.lineWidth = 5.5;
+      ctx.beginPath();
+      ctx.ellipse(cx, y1, 5, radius + 7, 0, -Math.PI * 0.5, Math.PI * 0.5);
+      ctx.stroke();
+
+      // Highlight sheen
+      ctx.strokeStyle = '#fed7aa';
+      ctx.lineWidth = 1.4;
+      ctx.beginPath();
+      ctx.ellipse(cx - 1, y1, 4.5, radius + 6, 0, -Math.PI * 0.35, Math.PI * 0.35);
+      ctx.stroke();
+    }
+  }
+
+  function drawBattery() {
+    const { cx, cy, w, h } = layout.battery;
+    ctx.save();
+
+    if (layout.isPortrait) {
+      // Horizontal battery for portrait mobile
+      const left = cx - w * 0.5;
+      const top = cy - h * 0.5;
+
+      // Body
+      const grad = ctx.createLinearGradient(0, top, 0, top + h);
+      grad.addColorStop(0, '#1e293b');
+      grad.addColorStop(0.5, '#0f172a');
+      grad.addColorStop(1, '#020617');
+      ctx.fillStyle = grad;
+      ctx.strokeStyle = '#475569';
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.roundRect(left, top, w, h, 10);
+      ctx.fill();
+      ctx.stroke();
+
+      // Positive accent band
+      const posOnLeft = polarity === 1;
+      ctx.fillStyle = '#dc2626';
+      ctx.beginPath();
+      if (posOnLeft) {
+        ctx.roundRect(left, top, w * 0.32, h, [10, 0, 0, 10]);
+      } else {
+        ctx.roundRect(left + w * 0.68, top, w * 0.32, h, [0, 10, 10, 0]);
+      }
+      ctx.fill();
+
+      // Terminal nubs
+      ctx.fillStyle = '#cbd5e1';
+      ctx.fillRect(left - 8, cy - 11, 8, 22);
+      ctx.fillRect(left + w, cy - 11, 8, 22);
+
+      // + and - symbols
+      ctx.fillStyle = '#ffffff';
+      ctx.font = 'bold 18px system-ui, sans-serif';
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.fillText(posOnLeft ? '+' : '−', left + w * 0.16, cy);
+      ctx.fillText(posOnLeft ? '−' : '+', left + w * 0.84, cy);
+
+      ctx.fillStyle = '#94a3b8';
+      ctx.font = 'bold 11px system-ui, sans-serif';
+      ctx.fillText('1.5V DC', cx, cy);
+    } else {
+      // Vertical battery for landscape/desktop
+      const left = cx - w * 0.5;
+      const top = cy - h * 0.5;
+
+      const grad = ctx.createLinearGradient(left, 0, left + w, 0);
+      grad.addColorStop(0, '#1e293b');
+      grad.addColorStop(0.5, '#0f172a');
+      grad.addColorStop(1, '#020617');
+      ctx.fillStyle = grad;
+      ctx.strokeStyle = '#475569';
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.roundRect(left, top, w, h, 10);
+      ctx.fill();
+      ctx.stroke();
+
+      const posOnTop = polarity === 1;
+      ctx.fillStyle = '#dc2626';
+      ctx.beginPath();
+      if (posOnTop) {
+        ctx.roundRect(left, top, w, h * 0.32, [10, 10, 0, 0]);
+      } else {
+        ctx.roundRect(left, top + h * 0.68, w, h * 0.32, [0, 0, 10, 10]);
+      }
+      ctx.fill();
+
+      // Terminal nubs
+      ctx.fillStyle = '#cbd5e1';
+      ctx.fillRect(cx - 12, top - 8, 24, 8);
+      ctx.fillRect(cx - 12, top + h, 24, 8);
+
+      ctx.fillStyle = '#ffffff';
+      ctx.font = 'bold 18px system-ui, sans-serif';
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.fillText(posOnTop ? '+' : '−', cx, top + h * 0.16);
+      ctx.fillText(posOnTop ? '−' : '+', cx, top + h * 0.84);
+
+      ctx.fillStyle = '#94a3b8';
+      ctx.font = 'bold 11px system-ui, sans-serif';
+      ctx.fillText('1.5V DC', cx, cy);
+    }
+
+    ctx.restore();
+  }
+
+  function getWireControlPoint(nodeA, nodeB) {
+    const midX = (nodeA.x + nodeB.x) * 0.5;
+    const midY = (nodeA.y + nodeB.y) * 0.5;
+    if (layout.isPortrait) {
+      const isLeft = nodeA.x < width * 0.5 && nodeB.x < width * 0.5;
+      return {
+        cx: midX + (isLeft ? -36 : 36),
+        cy: midY
+      };
+    } else {
+      const isTop = nodeA.y < layout.nail.y1 || nodeB.y < layout.nail.y1;
+      return {
+        cx: midX,
+        cy: midY + (isTop ? -45 : 45)
+      };
+    }
+  }
+
+  function evalQuadBezier(p0, p1, p2, t) {
+    const u = 1 - t;
+    return {
+      x: u * u * p0.x + 2 * u * t * p1.x + t * t * p2.x,
+      y: u * u * p0.y + 2 * u * t * p1.y + t * t * p2.y
+    };
+  }
+
+  function drawWiresAndCurrent() {
+    const closed = isCircuitClosed();
+
+    for (const wire of wires) {
+      const n1 = getNodeById(wire.from);
+      const n2 = getNodeById(wire.to);
+      if (!n1 || !n2) continue;
+
+      const cp = getWireControlPoint(n1, n2);
+
+      // Outer insulation glow when active
+      ctx.save();
+      ctx.strokeStyle = closed ? '#f59e0b' : '#b45309';
+      ctx.lineWidth = 6;
+      ctx.lineCap = 'round';
+      if (closed) {
+        ctx.shadowColor = 'rgba(250, 204, 21, 0.45)';
+        ctx.shadowBlur = 10;
+      }
+      ctx.beginPath();
+      ctx.moveTo(n1.x, n1.y);
+      ctx.quadraticCurveTo(cp.cx, cp.cy, n2.x, n2.y);
+      ctx.stroke();
+      ctx.restore();
+
+      // Animated current particles & label when closed
+      if (closed) {
+        const batNode = n1.type === 'battery' ? n1 : n2;
+        const nailNode = n1.type === 'nail' ? n1 : n2;
+        const fromBatToNail = batNode.terminal === '+';
+
+        const startPt = fromBatToNail ? batNode : nailNode;
+        const endPt = fromBatToNail ? nailNode : batNode;
+
+        const numDots = 5;
+        for (let i = 0; i < numDots; i++) {
+          const t = ((flowPhase * 0.015) + (i / numDots)) % 1;
+          const pos = evalQuadBezier(startPt, cp, endPt, t);
+
+          ctx.fillStyle = '#fef08a';
+          ctx.beginPath();
+          ctx.arc(pos.x, pos.y, 4, 0, Math.PI * 2);
+          ctx.fill();
+        }
+
+        // Current energy badge along wire midpoint
+        const badgePt = evalQuadBezier(startPt, cp, endPt, 0.5);
+        ctx.save();
+        ctx.fillStyle = 'rgba(15, 23, 42, 0.9)';
+        ctx.strokeStyle = '#facc15';
+        ctx.lineWidth = 1.2;
+        ctx.beginPath();
+        ctx.roundRect(badgePt.x - 44, badgePt.y - 12, 88, 22, 6);
+        ctx.fill();
+        ctx.stroke();
+
+        ctx.fillStyle = '#fde047';
+        ctx.font = 'bold 10px system-ui, sans-serif';
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'middle';
+        ctx.fillText('⚡ CURRENT (I)', badgePt.x, badgePt.y - 1);
+        ctx.restore();
+      }
+    }
+
+    // Draw active drag / selected preview wire
+    const activeId = dragStartNodeId || selectedNodeId;
+    if (activeId) {
+      const startNode = getNodeById(activeId);
+      const snapNode = snapTargetNodeId ? getNodeById(snapTargetNodeId) : null;
+
+      if (startNode && (snapNode || pointerPos.active)) {
+        const targetX = snapNode ? snapNode.x : pointerPos.x;
+        const targetY = snapNode ? snapNode.y : pointerPos.y;
+
+        ctx.save();
+        ctx.strokeStyle = snapNode ? '#4ade80' : '#38bdf8';
+        ctx.lineWidth = snapNode ? 5 : 3.5;
+        ctx.setLineDash(snapNode ? [] : [8, 6]);
+        ctx.beginPath();
+        ctx.moveTo(startNode.x, startNode.y);
+        ctx.lineTo(targetX, targetY);
+        ctx.stroke();
+        ctx.restore();
+      }
+    }
+  }
+
+  function drawNodes() {
+    const activeSourceId = dragStartNodeId || selectedNodeId;
+    const activeSourceNode = activeSourceId ? getNodeById(activeSourceId) : null;
+
+    for (const node of layout.nodes) {
+      const isSelected = node.id === selectedNodeId;
+      const isSnapTarget = node.id === snapTargetNodeId;
+      const isConnected = wires.some(w => w.from === node.id || w.to === node.id);
+      const isValidTarget = activeSourceNode && canConnectNodes(activeSourceNode.id, node.id);
+
+      ctx.save();
+
+      // Pulsing halo for available or valid target nodes
+      if (isSelected || isSnapTarget || isValidTarget || (!isConnected && !activeSourceNode)) {
+        const pulse = 0.5 + 0.5 * Math.sin(pulsePhase * 0.08);
+        const haloR = node.r + (isSnapTarget ? 14 : isValidTarget ? 12 : 7) + pulse * 4;
+
+        ctx.fillStyle = isSnapTarget
+          ? 'rgba(74, 222, 128, 0.30)'
+          : isValidTarget
+            ? 'rgba(56, 189, 248, 0.28)'
+            : isSelected
+              ? 'rgba(250, 204, 21, 0.32)'
+              : 'rgba(56, 189, 248, 0.14)';
+
+        ctx.beginPath();
+        ctx.arc(node.x, node.y, haloR, 0, Math.PI * 2);
+        ctx.fill();
+      }
+
+      // Main node circle
+      ctx.fillStyle = isSnapTarget
+        ? '#166534'
+        : isSelected
+          ? '#854d0e'
+          : isConnected
+            ? '#0f172a'
+            : '#1e293b';
+
+      ctx.strokeStyle = isSnapTarget
+        ? '#4ade80'
+        : isSelected
+          ? '#facc15'
+          : isValidTarget
+            ? '#38bdf8'
+            : isConnected
+              ? '#f59e0b'
+              : '#38bdf8';
+
+      ctx.lineWidth = isSelected || isSnapTarget || isValidTarget ? 3.5 : 2.5;
+
+      ctx.beginPath();
+      ctx.arc(node.x, node.y, node.r, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.stroke();
+
+      // Inner terminal/node icon text
+      ctx.fillStyle = '#f8fafc';
+      ctx.font = 'bold 13px system-ui, sans-serif';
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.fillText(node.shortLabel, node.x, node.y + 0.5);
+
+      // Readable label next to node
+      ctx.fillStyle = isValidTarget ? '#7dd3fc' : '#94a3b8';
+      ctx.font = '600 10px system-ui, sans-serif';
+      let labelY = node.y + node.r + 14;
+      if (!layout.isPortrait && node.id === 'bat_top') {
+        labelY = node.y - node.r - 10;
+      }
+      ctx.fillText(node.label, node.x, labelY);
+
+      ctx.restore();
+    }
+  }
+
+  function drawPaperclips() {
+    const field = getFieldStrengthMT();
+    const { x1, y1, x2 } = layout.nail;
+    const posNail = getPositiveNailNode();
+    const northOnRight = posNail && posNail.id === 'nail_left';
+    const targetPoleX = northOnRight ? x2 : x1;
+    const targetPoleY = y1 + 14;
+
+    for (let i = 0; i < paperclips.length; i++) {
+      const clip = paperclips[i];
+      const homeX = width * clip.baseRelX;
+      const homeY = height * clip.baseRelY;
+
+      if (clip.x === 0 && clip.y === 0) {
+        clip.x = homeX;
+        clip.y = homeY;
+      }
+
+      const threshold = (i + 1) * 6.5;
+      const attracted = field >= threshold;
+      const destX = attracted ? targetPoleX + (i - 2.5) * 5 : homeX;
+      const destY = attracted ? targetPoleY + (i % 3) * 9 : homeY;
+
+      clip.x += (destX - clip.x) * 0.12;
+      clip.y += (destY - clip.y) * 0.12;
+
+      ctx.save();
+      ctx.translate(clip.x, clip.y);
+      ctx.rotate(attracted ? Math.PI * 0.5 : clip.angle);
+      ctx.strokeStyle = attracted ? '#e2e8f0' : '#64748b';
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.roundRect(-10, -4, 20, 8, 4);
+      ctx.stroke();
+      ctx.restore();
+    }
+  }
+
+  function animate() {
+    ctx.clearRect(0, 0, width, height);
+    drawGrid();
+    drawMagneticField();
+    drawBattery();
+    drawNail();
+    drawCoils();
+    drawWiresAndCurrent();
+    drawNodes();
+    drawPaperclips();
+
+    flowPhase = (flowPhase + 1) % 10000;
+    pulsePhase = (pulsePhase + 1) % 10000;
+    requestAnimationFrame(animate);
+  }
+
+  updateUI();
+  animate();
+})();
+</script>
+</body>
+</html>
